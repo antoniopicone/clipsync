@@ -1,0 +1,7 @@
+services:
+  clipsync:
+    build: .
+    container_name: clipsync
+    restart: unless-stopped
+    environment:
+      - CLIPSYNC_TOKEN=${CLIPSYNC_TOKEN}

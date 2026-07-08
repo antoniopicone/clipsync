@@ -1,0 +1,19 @@
+# "Custom domain" mode: routes traffic through an existing external Traefik,
+# with TLS handled by the Cloudflare certresolver. Requires an external
+# Docker network (usually "traefik") and CLIPSYNC_DOMAIN set in the .env file.
+#
+# Usage: docker compose -f docker-compose.yml -f docker-compose.traefik.yml up -d --build
+services:
+  clipsync:
+    networks:
+      - traefik
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.clipsync.rule=Host(`${CLIPSYNC_DOMAIN}`)"
+      - "traefik.http.routers.clipsync.entrypoints=websecure"
+      - "traefik.http.routers.clipsync.tls.certresolver=cloudflare"
+      - "traefik.http.services.clipsync.loadbalancer.server.port=8000"
+
+networks:
+  traefik:
+    external: true

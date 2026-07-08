@@ -1,0 +1,10 @@
+# "Default network" mode: no reverse proxy, the service is exposed directly
+# on the host at CLIPSYNC_PORT. Meant to be reached via the machine's
+# Tailscale hostname (e.g. yuno.tailxxxx.ts.net), with no public domain
+# or certificates needed.
+#
+# Usage: docker compose -f docker-compose.yml -f docker-compose.tailscale.yml up -d --build
+services:
+  clipsync:
+    ports:
+      - "${CLIPSYNC_PORT:-8000}:8000"
