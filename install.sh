@@ -226,7 +226,7 @@ install_client() {
   fi
 
   echo
-  bold "The following variables will be set in ~/.bashrc or ~/.zshrc:"
+  bold "The following variables will be set in ~/.config/clipsync/env:"
   echo "  CLIPSYNC_HOST=$host"
   echo "  CLIPSYNC_PORT=$port"
   echo "  CLIPSYNC_TOKEN=$token"
@@ -241,21 +241,17 @@ install_client() {
   cp "$CLIENT_SRC/clip-push.sh" "$CLIENT_SRC/clip-pull.sh" "$HOME/.local/bin/"
   chmod +x "$HOME/.local/bin/clip-push.sh" "$HOME/.local/bin/clip-pull.sh"
 
-  local profile="$HOME/.bashrc"
-  case "${SHELL:-}" in
-    */zsh) profile="$HOME/.zshrc" ;;
-  esac
+  local config_dir="$HOME/.config/clipsync"
+  local env_file="$config_dir/env"
+  mkdir -p "$config_dir"
+  cat > "$env_file" <<EOF
+export CLIPSYNC_HOST="$host"
+export CLIPSYNC_PORT="$port"
+export CLIPSYNC_TOKEN="$token"
+EOF
+  chmod 600 "$env_file"
 
-  {
-    echo ""
-    echo "# ClipSync"
-    echo "export CLIPSYNC_HOST=\"$host\""
-    echo "export CLIPSYNC_PORT=\"$port\""
-    echo "export CLIPSYNC_TOKEN=\"$token\""
-  } >> "$profile"
-
-  ok "Client installed in ~/.local/bin, variables added to $profile"
-  echo "Open a new shell (or run 'source $profile') before using clip-push.sh / clip-pull.sh."
+  ok "Client installed in ~/.local/bin, variables written to $env_file"
   echo "Remember to set up GNOME keyboard shortcuts pointing to ~/.local/bin/clip-push.sh and clip-pull.sh."
 }
 

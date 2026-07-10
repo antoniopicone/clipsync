@@ -72,19 +72,24 @@ docker compose -f docker-compose.yml -f docker-compose.tailscale.yml up -d --bui
 
 Verify: `curl http://<tailscale-host>:<port>/health` should respond `{"ok":true}`.
 
-> **Warning**: if you already have a `CLIPSYNC_TOKEN` exported in your shell (e.g. from a previous install in `~/.bashrc`), it takes precedence over the value in the `.env` file and `docker compose` will use it instead of the one you just set. Before running `docker compose up`, run `unset CLIPSYNC_TOKEN` or prefix the command with `CLIPSYNC_TOKEN=<your-token>` explicitly.
+> **Warning**: if you already have a `CLIPSYNC_TOKEN` exported in your shell (e.g. from a previous manual setup), it takes precedence over the value in the `.env` file and `docker compose` will use it instead of the one you just set. Before running `docker compose up`, run `unset CLIPSYNC_TOKEN` or prefix the command with `CLIPSYNC_TOKEN=<your-token>` explicitly.
 
 ## 2. PC/Mac client (bash script)
 
 The reference implementation in `client/` targets Linux/Wayland (`wl-copy`/`wl-paste`); any other PC/Mac can act as a client the same way, by adapting the clipboard commands to the local OS (e.g. `pbcopy`/`pbpaste` on macOS, `xclip`/`xsel` on X11, `Get-Clipboard`/`Set-Clipboard` on Windows) and calling the same `/clip` endpoint with `curl`.
 
-Copy `client/clip-push.sh` and `client/clip-pull.sh` to `~/.local/bin/`, export the 3 required variables in your shell profile:
+Copy `client/clip-push.sh` and `client/clip-pull.sh` to `~/.local/bin/`, then write the 3 required variables to `~/.config/clipsync/env` (sourced automatically by both scripts):
 
 ```bash
-echo 'export CLIPSYNC_HOST="clip.anto.sh"' >> ~/.bashrc      # or the tailscale host
-echo 'export CLIPSYNC_PORT="443"' >> ~/.bashrc               # 443 = https, otherwise http on that port
-echo 'export CLIPSYNC_TOKEN="<your-token>"' >> ~/.bashrc
+mkdir -p ~/.config/clipsync
+cat > ~/.config/clipsync/env <<'EOF'
+export CLIPSYNC_HOST="clip.anto.sh"   # or the tailscale host
+export CLIPSYNC_PORT="443"            # 443 = https, otherwise http on that port
+export CLIPSYNC_TOKEN="<your-token>"
+EOF
 ```
+
+`clip-push.sh` copies from the current **selection** (`wl-paste --primary`); `clip-pull.sh` writes the pulled text to both the selection and the regular clipboard, so it's available for both middle-click paste and `Ctrl+V`.
 
 Requires `jq` and `wl-clipboard` (likely already present). Then in **GNOME Settings → Keyboard → Custom Shortcuts**:
 - Command: `~/.local/bin/clip-push.sh` → shortcut like `Super+Shift+C`

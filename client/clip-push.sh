@@ -5,6 +5,10 @@
 
 set -euo pipefail
 
+CLIPSYNC_ENV="${CLIPSYNC_ENV:-$HOME/.config/clipsync/env}"
+# shellcheck disable=SC1090
+[ -f "$CLIPSYNC_ENV" ] && source "$CLIPSYNC_ENV"
+
 : "${CLIPSYNC_HOST:?CLIPSYNC_HOST not set (see install.sh)}"
 : "${CLIPSYNC_TOKEN:?CLIPSYNC_TOKEN not set (see install.sh)}"
 CLIPSYNC_PORT="${CLIPSYNC_PORT:-443}"
@@ -15,7 +19,7 @@ else
   CLIPSYNC_URL="http://${CLIPSYNC_HOST}:${CLIPSYNC_PORT}/clip"
 fi
 
-TEXT="$(wl-paste --no-newline)"
+TEXT="$(wl-paste --primary --no-newline)"
 
 curl -s -X POST "$CLIPSYNC_URL" \
   -H "Authorization: Bearer $CLIPSYNC_TOKEN" \
