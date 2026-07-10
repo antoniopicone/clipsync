@@ -57,6 +57,7 @@ The Tailscale connectivity note applies everywhere: make sure the device is conn
 - Assign to the **Action Button** (iPhone 15 Pro or later) — single press for one shortcut, long-press/Siri for the other.
 - Add to the **Home Screen** or **Control Center** (Shortcuts tile) for a one-tap launch.
 - Enable **"Show in Share Sheet"** to send selected text directly, without going through the system clipboard first.
+- Bind them to **Back Tap** (Settings → Accessibility → Touch → Back Tap): set **Double Tap** → "Copy to clipsync" (push) and **Triple Tap** → "Paste from clipsync" (pull), so both actions are reachable with no Home Screen/app switching at all.
 
 **iPad**
 - Add to the **Home Screen** or a **Home/Lock Screen widget** (Shortcuts widget, pick the specific shortcut) for one-tap access.
