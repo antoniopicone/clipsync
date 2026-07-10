@@ -47,14 +47,14 @@ for dep in curl jq openssl tar; do
   fi
 done
 
-# Locate server/ and client/ next to this script (local checkout). If they
-# aren't there — e.g. this was run as `curl ... | bash`, with no local
-# checkout — download and extract the repo into a temp dir instead.
+# Locate linux/server and linux/client next to this script (local checkout).
+# If they aren't there — e.g. this was run as `curl ... | bash`, with no
+# local checkout — download and extract the repo into a temp dir instead.
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-.}")" 2>/dev/null && pwd || true)"
 
-if [ -n "$SCRIPT_DIR" ] && [ -d "$SCRIPT_DIR/server" ] && [ -d "$SCRIPT_DIR/client" ]; then
-  SERVER_SRC="$SCRIPT_DIR/server"
-  CLIENT_SRC="$SCRIPT_DIR/client"
+if [ -n "$SCRIPT_DIR" ] && [ -d "$SCRIPT_DIR/linux/server" ] && [ -d "$SCRIPT_DIR/linux/client" ]; then
+  SERVER_SRC="$SCRIPT_DIR/linux/server"
+  CLIENT_SRC="$SCRIPT_DIR/linux/client"
 else
   echo "No local checkout found next to this script, downloading ClipSync sources..."
   TMP_CHECKOUT="$(mktemp -d)"
@@ -63,8 +63,8 @@ else
     err "Could not download ClipSync sources from $REPO_ARCHIVE_URL"
     exit 1
   fi
-  SERVER_SRC="$TMP_CHECKOUT/server"
-  CLIENT_SRC="$TMP_CHECKOUT/client"
+  SERVER_SRC="$TMP_CHECKOUT/linux/server"
+  CLIENT_SRC="$TMP_CHECKOUT/linux/client"
 fi
 
 SERVER_HOST=""
@@ -193,43 +193,55 @@ EOF
   SERVER_INSTALLED=1
 }
 
-install_client() {
-  bold "== Client installation =="
+# Populates CONN_HOST/CONN_PORT/CONN_TOKEN, either from the server installed
+# earlier in this run or by asking + a reachability check.
+resolve_connection() {
+  if [ "$SERVER_INSTALLED" -eq 1 ]; then
+    CONN_HOST="$SERVER_HOST"; CONN_PORT="$SERVER_PORT"; CONN_TOKEN="$SERVER_TOKEN"
+    echo "Using the host/port/token from the server installed in this session."
+    return 0
+  fi
+
+  CONN_HOST="$(ask "ClipSync server host (e.g. mypc.tailxxxx.ts.net or clip.anto.sh): ")"
+  CONN_PORT="$(ask "Server port (443 if using a domain with https, otherwise the custom port): ")"
+  CONN_TOKEN="$(ask "Token: ")"
+
+  local check_url
+  if [ "$CONN_PORT" = "443" ]; then
+    check_url="https://${CONN_HOST}/health"
+  else
+    check_url="http://${CONN_HOST}:${CONN_PORT}/health"
+  fi
+  echo "Checking reachability of $check_url ..."
+  local health
+  health="$(curl -s -m 5 "$check_url" || true)"
+  if [ "$health" != '{"ok":true}' ]; then
+    err "The server did not respond correctly at $check_url (response: '$health')."
+    exit 1
+  fi
+  ok "Server reachable and healthy."
+}
+
+install_client_linux() {
   if ! confirm "Do you want to install the copy/paste client on this machine?"; then
     return 0
   fi
 
-  local host port token
-
-  if [ "$SERVER_INSTALLED" -eq 1 ]; then
-    host="$SERVER_HOST"; port="$SERVER_PORT"; token="$SERVER_TOKEN"
-    echo "Using the host/port/token from the server installed in this session."
-  else
-    host="$(ask "ClipSync server host (e.g. mypc.tailxxxx.ts.net or clip.anto.sh): ")"
-    port="$(ask "Server port (443 if using a domain with https, otherwise the custom port): ")"
-    token="$(ask "Token: ")"
-
-    local check_url
-    if [ "$port" = "443" ]; then
-      check_url="https://${host}/health"
-    else
-      check_url="http://${host}:${port}/health"
+  for dep in wl-copy wl-paste; do
+    if ! command -v "$dep" >/dev/null 2>&1; then
+      err "Required command missing: $dep (part of wl-clipboard)"
+      return 1
     fi
-    echo "Checking reachability of $check_url ..."
-    local health
-    health="$(curl -s -m 5 "$check_url" || true)"
-    if [ "$health" != '{"ok":true}' ]; then
-      err "The server did not respond correctly at $check_url (response: '$health')."
-      exit 1
-    fi
-    ok "Server reachable and healthy."
-  fi
+  done
+
+  local CONN_HOST CONN_PORT CONN_TOKEN
+  resolve_connection
 
   echo
   bold "The following variables will be set in ~/.config/clipsync/env:"
-  echo "  CLIPSYNC_HOST=$host"
-  echo "  CLIPSYNC_PORT=$port"
-  echo "  CLIPSYNC_TOKEN=$token"
+  echo "  CLIPSYNC_HOST=$CONN_HOST"
+  echo "  CLIPSYNC_PORT=$CONN_PORT"
+  echo "  CLIPSYNC_TOKEN=$CONN_TOKEN"
   echo "and clip-push.sh / clip-pull.sh will be copied to ~/.local/bin/"
   echo
   if ! confirm "Confirm?"; then
@@ -245,14 +257,54 @@ install_client() {
   local env_file="$config_dir/env"
   mkdir -p "$config_dir"
   cat > "$env_file" <<EOF
-export CLIPSYNC_HOST="$host"
-export CLIPSYNC_PORT="$port"
-export CLIPSYNC_TOKEN="$token"
+export CLIPSYNC_HOST="$CONN_HOST"
+export CLIPSYNC_PORT="$CONN_PORT"
+export CLIPSYNC_TOKEN="$CONN_TOKEN"
 EOF
   chmod 600 "$env_file"
 
   ok "Client installed in ~/.local/bin, variables written to $env_file"
   echo "Remember to set up GNOME keyboard shortcuts pointing to ~/.local/bin/clip-push.sh and clip-pull.sh."
+}
+
+# macOS (and iOS) use the Apple Shortcuts client instead of a bundled script —
+# see apple/README.md. There's nothing to install locally, just the
+# connection details to plug into the Shortcut on first run.
+print_apple_client_info() {
+  if ! confirm "Do you want the connection details for the Apple Shortcuts client (iOS/macOS)?"; then
+    return 0
+  fi
+
+  local CONN_HOST CONN_PORT CONN_TOKEN
+  resolve_connection
+
+  local scheme url
+  if [ "$CONN_PORT" = "443" ]; then
+    scheme="https"; url="${scheme}://${CONN_HOST}"
+  else
+    scheme="http"; url="${scheme}://${CONN_HOST}:${CONN_PORT}"
+  fi
+
+  echo
+  bold "Apple Shortcuts client (iOS + macOS):"
+  echo "  ClipSync server URL: $url"
+  echo "  Token:                $CONN_TOKEN"
+  echo
+  echo "Add the ready-made Shortcuts (or build them by hand) following apple/README.md —"
+  echo "the same Shortcut works on both iPhone and Mac (Shortcuts.app is universal since macOS Monterey)."
+  echo "On macOS, bind a keyboard shortcut to it from the Shortcuts app: select it, open Details, 'Add Keyboard Shortcut'."
+}
+
+install_client() {
+  bold "== Client installation =="
+  case "$(uname -s)" in
+    Linux)  install_client_linux ;;
+    Darwin) print_apple_client_info ;;
+    *)
+      err "No bundled client for this OS ($(uname -s))."
+      echo "See apple/README.md (iOS/macOS via Shortcuts) or linux/client/ as a reference to adapt."
+      ;;
+  esac
 }
 
 bold "ClipSync — guided installation"
