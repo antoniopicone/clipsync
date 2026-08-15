@@ -3,7 +3,7 @@
 Minimal self-hosted shared clipboard, exposed either through your own domain (Traefik + Cloudflare) or directly via Tailscale on a port of your choice.
 
 - **Server**: runs anywhere you can run a Docker container and join it to your Tailscale network — any PC, laptop, or small home server.
-- **Client**: works on anything that can run a shell script or a quick on-device automation — Linux via a bash script, Apple devices (iPhone/iPad/Mac) via the same Shortcuts, Android via Tasker or Automate. It's just a plain HTTP GET/POST with a bearer token, so any platform that can make an HTTP request can act as a client.
+- **Client**: works on anything that can run a shell script or a quick on-device automation — Linux via a bash script, Apple devices (iPhone/iPad/Mac) via the same Shortcuts, Android via Tasker (or Automate/MacroDroid). It's just a plain HTTP GET/POST (or multipart upload, for images/files) with a bearer token, so any platform that can make an HTTP request can act as a client.
 
 It's not automatic background sync (mobile OSes don't allow that for third-party apps): it's a manual "push/pull" via a keyboard shortcut or script on one device and a Shortcut/quick automation on the other. In practice one extra tap/shortcut, but zero third-party cloud.
 
@@ -21,7 +21,8 @@ No data ever passes through a third-party cloud service.
 
 - [linux/server/](linux/server/) — the FastAPI service (shared clipboard) and its docker-compose (runs on any Linux host with Docker)
 - [linux/client/](linux/client/) — `clip-push.sh` / `clip-pull.sh` reference bash client for Linux/Wayland (`wl-copy`/`wl-paste`)
-- [apple/](apple/) — Shortcuts client covering iPhone, iPad, and Mac (same Shortcut, universal since macOS Monterey); the same HTTP calls work with Tasker/Automate on Android, or any other automation tool
+- [apple/](apple/) — Shortcuts client covering iPhone, iPad, and Mac (same Shortcuts, universal since macOS Monterey), including Share Sheet integration
+- [android/](android/) — Tasker client (Tasks + Profiles) covering push/pull of text, images, and files, including Share Sheet integration
 - [install.sh](install.sh) — guided installation of server and/or client
 
 ## Guided installation (recommended)
@@ -93,13 +94,20 @@ EOF
 - Command: `~/.local/bin/clip-push.sh` → shortcut like `Super+Shift+C`
 - Command: `~/.local/bin/clip-pull.sh` → shortcut like `Super+Shift+V`
 
-## 3. Apple client — iPhone, iPad, Mac (Shortcuts / Tasker / Automate)
+## 3. Apple client — iPhone, iPad, Mac (Shortcuts)
 
-See [apple/README.md](apple/README.md) for step-by-step instructions. It's a pair of Shortcuts (plus an optional second pair for images/files) that runs unmodified on iPhone, iPad, and Mac (Shortcuts.app is universal since macOS Monterey) — no separate bash script or Automator setup needed on Mac. The same HTTP calls (`POST`/`GET` on `/clip` for text, `/clip/file` for images and files, with an `Authorization: Bearer <token>` header) can also be built with Tasker or Automate on Android, or any other automation app that can make an HTTP request.
+See [apple/README.md](apple/README.md) for step-by-step instructions. It's a pair of Shortcuts (plus an optional second pair for images/files) that runs unmodified on iPhone, iPad, and Mac (Shortcuts.app is universal since macOS Monterey) — no separate bash script or Automator setup needed on Mac. Both pairs also plug into the system **Share Sheet**, so you can send a selection, photo, or file straight from another app without going through the clipboard first.
+
+## 4. Android client (Tasker)
+
+See [android/README.md](android/README.md) for step-by-step instructions. Tasker Tasks cover push/pull of text, images, and files against the same `/clip` and `/clip/file` endpoints, plus a Share Sheet equivalent via Tasker's "Intent Received" Profiles. Automate, MacroDroid, or any other Android automation app that can make an HTTP request and read the clipboard/a file can be wired up the same way.
+
+The same HTTP calls power every client: `POST`/`GET` on `/clip` (JSON) for text, `POST`/`GET` on `/clip/file` (multipart) for images and files, both with an `Authorization: Bearer <token>` header.
 
 ## Known limitations
 
-- Text, images, and single files are supported; copying multiple files at once only pushes the first one.
+- Text, images, and single files are supported; copying/sharing multiple files at once only pushes the last one processed.
 - Uploads are capped at 25MB by default (`CLIPSYNC_MAX_FILE_MB` in `.env`).
 - No history: every push overwrites the previous one, whatever its kind (text/image/file).
-- No push-based sync to mobile clients: you have to trigger the pull shortcut yourself (mobile OSes don't allow background polling for non-system apps).
+- No push-based sync to mobile clients: you have to trigger the pull shortcut/Task yourself (mobile OSes don't allow background polling for non-system apps).
+- Android 10+ restricts background clipboard reads: the Tasker client needs its Accessibility Service permission enabled for text push to work outside the Share Sheet flow (see [android/README.md](android/README.md)).
