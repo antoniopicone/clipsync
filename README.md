@@ -89,16 +89,17 @@ export CLIPSYNC_TOKEN="<your-token>"
 EOF
 ```
 
-`clip-push.sh` copies from the current **selection** (`wl-paste --primary`); `clip-pull.sh` writes the pulled text to both the selection and the regular clipboard, so it's available for both middle-click paste and `Ctrl+V`. Requires `jq` and `wl-clipboard`. Then in **GNOME Settings → Keyboard → Custom Shortcuts**:
+`clip-push.sh` pushes the current mouse **selection** (`wl-paste --primary`) if it's text; otherwise it falls back to the regular clipboard (`Ctrl+C`), which can be text, an image, or a file copied from a file manager. `clip-pull.sh` writes pulled text to both the selection and the regular clipboard (so it's available for both middle-click paste and `Ctrl+V`); pulled images/files are written to `~/Downloads/ClipSync/` and placed on the clipboard so they can be pasted (`Ctrl+V`) into an app or file manager. Requires `jq`, `wl-clipboard`, and (optionally, for MIME-type detection on file copies) `file`. Then in **GNOME Settings → Keyboard → Custom Shortcuts**:
 - Command: `~/.local/bin/clip-push.sh` → shortcut like `Super+Shift+C`
 - Command: `~/.local/bin/clip-pull.sh` → shortcut like `Super+Shift+V`
 
 ## 3. Apple client — iPhone, iPad, Mac (Shortcuts / Tasker / Automate)
 
-See [apple/README.md](apple/README.md) for step-by-step instructions. It's a single pair of Shortcuts that runs unmodified on iPhone, iPad, and Mac (Shortcuts.app is universal since macOS Monterey) — no separate bash script or Automator setup needed on Mac. The same two HTTP calls (`POST`/`GET` on `/clip` with an `Authorization: Bearer <token>` header) can also be built with Tasker or Automate on Android, or any other automation app that can make an HTTP request.
+See [apple/README.md](apple/README.md) for step-by-step instructions. It's a pair of Shortcuts (plus an optional second pair for images/files) that runs unmodified on iPhone, iPad, and Mac (Shortcuts.app is universal since macOS Monterey) — no separate bash script or Automator setup needed on Mac. The same HTTP calls (`POST`/`GET` on `/clip` for text, `/clip/file` for images and files, with an `Authorization: Bearer <token>` header) can also be built with Tasker or Automate on Android, or any other automation app that can make an HTTP request.
 
 ## Known limitations
 
-- Text only (no images/files, to keep things simple).
-- No history: every push overwrites the previous one.
+- Text, images, and single files are supported; copying multiple files at once only pushes the first one.
+- Uploads are capped at 25MB by default (`CLIPSYNC_MAX_FILE_MB` in `.env`).
+- No history: every push overwrites the previous one, whatever its kind (text/image/file).
 - No push-based sync to mobile clients: you have to trigger the pull shortcut yourself (mobile OSes don't allow background polling for non-system apps).

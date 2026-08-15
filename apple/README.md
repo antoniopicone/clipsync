@@ -1,15 +1,17 @@
 # ClipSync — Apple client (Shortcuts: iPhone, iPad, Mac)
 
-Any device that can make an HTTP request with a custom header can act as a client — this page walks through one concrete example, Apple's Shortcuts app. The same two calls (`POST`/`GET` on `/clip` with a `Bearer` token) map directly onto Tasker or Automate on Android, or any other automation app.
+Any device that can make an HTTP request with a custom header can act as a client — this page walks through one concrete example, Apple's Shortcuts app. The same calls (`POST`/`GET` on `/clip` for text, `/clip/file` for images and files, both with a `Bearer` token) map directly onto Tasker or Automate on Android, or any other automation app.
 
-Shortcuts.app is universal across **iOS, iPadOS, and macOS** (Monterey/12 or later) — the same two Shortcuts below run unmodified on all three. Add them once per device (each device asks for the server URL/token on first run), or sign in to the same Apple ID and let iCloud sync your personal copy across your iPhone, iPad, and Mac automatically.
+Shortcuts.app is universal across **iOS, iPadOS, and macOS** (Monterey/12 or later) — the same Shortcuts below run unmodified on all three. Add them once per device (each device asks for the server URL/token on first run), or sign in to the same Apple ID and let iCloud sync your personal copy across your iPhone, iPad, and Mac automatically.
 
 ## Ready-made Shortcuts (recommended)
 
 Tap to add these directly to the Shortcuts app on iPhone, iPad, or Mac — no manual setup needed:
 
-- **[Copy to clipsync](https://www.icloud.com/shortcuts/a1c3ab1a949344ba987b14dfcfd0825a)** (push)
-- **[Paste from clipsync](https://www.icloud.com/shortcuts/ae71c2f0135b424f9416120606a69156)** (pull)
+- **[Copy to clipsync](https://www.icloud.com/shortcuts/a1c3ab1a949344ba987b14dfcfd0825a)** (push text)
+- **[Paste from clipsync](https://www.icloud.com/shortcuts/ae71c2f0135b424f9416120606a69156)** (pull text)
+
+These two cover **text only**. For images and files, build the "file" pair yourself — see [Images and files](#images-and-files) below; it's a few extra actions on top of the same pattern.
 
 The first time you add each one, it will ask two questions:
 - **ClipSync server URL** — the base URL, e.g. `https://clip.anto.sh` or `http://<tailscale-host>:<port>` (also printed at the end of the server installation, or ask whoever installed the server)
@@ -44,10 +46,49 @@ Full URL to use in the Shortcuts: `<SCHEME>://<HOST>[:<PORT>]/clip` (omit `:<POR
    - URL: `<SCHEME>://<HOST>[:<PORT>]/clip`
    - Method: `GET`
    - Header: `Authorization: Bearer <TOKEN>`
-2. Action **"Get Dictionary Value"** → key `text`
-3. Action **"Copy to Clipboard"**
+2. Action **"Get Dictionary Value"** → key `kind`
+3. Action **"If"** → `kind` is `text`:
+   - Action **"Get Dictionary Value"** (on the same URL result) → key `text`
+   - Action **"Copy to Clipboard"**
+   - **Otherwise**: Action **"Show Alert"** — "Last shared item is a file/image — use 'Paste file from clipsync' instead" (see [Images and files](#images-and-files))
+
+(Step 3's `If`/`Otherwise` is optional — if you never expect a file to be pushed to this ClipSync instance, steps 1-2 + a plain "Get Dictionary Value" → `text` → "Copy to Clipboard" still work exactly as before.)
 
 > Tip: the `source` field is just a label shown to whoever inspects the clip — if you run the same Shortcut on several devices, replace the hardcoded `"iphone"` with a **"Get Device Details" → Device Name** action so pushes are correctly labeled `"Antonio's iPad"` etc. on whichever device sent them, without needing a separate Shortcut per device.
+
+## Images and files
+
+Same server, two more endpoints: `POST`/`GET` on `/clip/file` (multipart, instead of JSON) for the actual bytes. Build these as a **separate** pair of Shortcuts rather than trying to branch push-side on content type — Shortcuts' "Get Clipboard" already returns whatever is on the pasteboard (text, image, or file) with the right type attached, so there's nothing to detect, just a different action to send it with.
+
+### "Copy file to clipsync" Shortcut (push)
+
+1. Action **"Get Clipboard"**
+2. Action **"Get Contents of URL"**:
+   - URL: `<SCHEME>://<HOST>[:<PORT>]/clip/file`
+   - Method: `POST`
+   - Header: `Authorization: Bearer <TOKEN>`
+   - Request Body: **Form**
+     - Field `file` (type **File**) = `[Clipboard]`
+     - Field `source` (type **Text**) = `"iphone"` (or a **Device Details → Device Name** action, same tip as above)
+
+Works whether the clipboard holds an image (screenshot, copied photo) or a file (e.g. copied from the Files app) — Shortcuts encodes either one as the `file` form field automatically.
+
+### "Paste file from clipsync" Shortcut (pull)
+
+1. Action **"Get Contents of URL"**:
+   - URL: `<SCHEME>://<HOST>[:<PORT>]/clip`
+   - Method: `GET`
+   - Header: `Authorization: Bearer <TOKEN>`
+2. Action **"Get Dictionary Value"** → key `kind`
+3. Action **"If"** → `kind` is `file`:
+   - Action **"Get Contents of URL"**:
+     - URL: `<SCHEME>://<HOST>[:<PORT>]/clip/file`
+     - Method: `GET`
+     - Header: `Authorization: Bearer <TOKEN>`
+   - Action **"Copy to Clipboard"** (pastes the file/image directly into apps that accept it — Messages, Photos, Files "Paste", etc.) — optionally add **"Save File"** before it to also keep a copy in Files/On My iPhone
+   - **Otherwise**: Action **"Show Alert"** — "Last shared item is text — use 'Paste from clipsync' instead"
+
+> The 25MB default upload cap (`CLIPSYNC_MAX_FILE_MB` on the server) applies here too — a `413` response from the push Shortcut means the file was too big.
 
 ## Quick access, per device
 

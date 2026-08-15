@@ -5,3 +5,4 @@ services:
     restart: unless-stopped
     environment:
       - CLIPSYNC_TOKEN=${CLIPSYNC_TOKEN}
+      - CLIPSYNC_MAX_FILE_MB=${CLIPSYNC_MAX_FILE_MB:-25}
